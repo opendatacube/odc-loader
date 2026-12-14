@@ -4,7 +4,7 @@ import pytest
 from ._driver import reader_driver, register_driver, unregister_driver
 from ._rio import RioDriver
 from .testing.fixtures import FakeReaderDriver
-from .types import RasterGroupMetadata
+from .types import RasterGroupMetadata, is_reader_driver
 
 
 def test_driver_load() -> None:
@@ -34,3 +34,16 @@ def test_driver_load() -> None:
     ]:
         with pytest.raises(ValueError):
             reader_driver(bad_spec)
+
+
+def test_async_geotiff_driver_load() -> None:
+    pytest.importorskip("async_geotiff")
+    from ._async_geotiff import AsyncGeoTiffDriver
+
+    drv1 = reader_driver("async-geotiff")
+    drv2 = reader_driver("odc.loader._async_geotiff.AsyncGeoTiffDriver")
+    assert isinstance(drv1, AsyncGeoTiffDriver)
+    assert is_reader_driver(drv1)
+    assert drv2 is not None
+    assert is_reader_driver(drv2)
+    assert type(drv2).__name__ == "AsyncGeoTiffDriver"

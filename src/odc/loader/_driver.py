@@ -14,9 +14,22 @@ from ._rio import RioDriver
 from ._zarr import XrMemReaderDriver
 from .types import ReaderDriver, ReaderDriverSpec, is_reader_driver
 
+
+def _async_geotiff_driver() -> ReaderDriver:
+    try:
+        from ._async_geotiff import AsyncGeoTiffDriver
+    except ImportError as e:
+        raise ImportError(
+            "async-geotiff and obstore are required to use the 'async-geotiff' driver. "
+            "Install them via `pip install 'odc-loader[async-geotiff]'`."
+        ) from e
+    return AsyncGeoTiffDriver()
+
+
 _available_drivers: dict[str, Callable[[], ReaderDriver] | ReaderDriver] = {
     "rio": RioDriver,
     "zarr": XrMemReaderDriver,
+    "async-geotiff": _async_geotiff_driver,
 }
 
 
