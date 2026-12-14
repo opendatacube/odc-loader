@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from importlib.metadata import version
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -25,6 +26,7 @@ from odc.loader._zarr import (
     XrMemReader,
     XrMemReaderDask,
     XrMemReaderDriver,
+    _open_zarr,
     extract_zarr_spec,
     raster_group_md,
 )
@@ -387,3 +389,28 @@ def test_extract_zarr_spec() -> None:
     assert extract_zarr_spec(spec) == spec
     assert extract_zarr_spec(consolidated) == spec
     assert extract_zarr_spec(ref_fs) == spec
+
+
+def test_open_zarr_chunk_store_compat(monkeypatch: pytest.MonkeyPatch) -> None:
+    import odc.loader._zarr as zarr_mod
+
+    sentinel = xr.Dataset()
+    store = {".zgroup": b"{}"}
+
+    monkeypatch.setattr(zarr_mod, "_OPEN_ZARR_HAS_CHUNK_STORE", False)
+    with patch.object(xr, "open_zarr", return_value=sentinel) as mock_open:
+        assert _open_zarr(store, chunk_store={}, consolidated=False) is sentinel
+        mock_open.assert_called_once_with(store, consolidated=False)
+
+    with patch.object(xr, "open_zarr", return_value=sentinel) as mock_open:
+        assert _open_zarr(store, chunk_store=None, consolidated=False) is sentinel
+        mock_open.assert_called_once_with(store, consolidated=False)
+
+    with pytest.raises(NotImplementedError):
+        _open_zarr(store, chunk_store={"a": b"1"})
+
+    monkeypatch.setattr(zarr_mod, "_OPEN_ZARR_HAS_CHUNK_STORE", True)
+    cs = {"a": b"1"}
+    with patch.object(xr, "open_zarr", return_value=sentinel) as mock_open:
+        assert _open_zarr(store, chunk_store=cs, consolidated=False) is sentinel
+        mock_open.assert_called_once_with(store, consolidated=False, chunk_store=cs)
