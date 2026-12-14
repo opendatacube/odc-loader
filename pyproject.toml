@@ -35,6 +35,10 @@ Homepage = "https://github.com/opendatacube/odc-loader/"
 [project.optional-dependencies]
 botocore = ["botocore"]
 zarr = ["zarr>=2.18.3,<4"]
+async-geotiff = [
+    "async-geotiff>=0.5.1; python_version >= '3.11'",
+    "obstore>=0.9.2",
+]
 
 [build-system]
 requires = ["flit_core >=3.2,<4"]
