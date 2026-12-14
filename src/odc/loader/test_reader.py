@@ -434,7 +434,7 @@ def test_resolve_load_cfg() -> None:
     assert c.dims == ()
     assert c.resampling == "bilinear"
     assert c.fill_value == 255
-    assert c.src_nodata_fallback is None
+    assert c.src_nodata_fallback == 255
     assert c.src_nodata_override is None
     assert c.fail_on_error is True
     assert c.fuser_fqn == "a.b.c.fuser"
@@ -456,7 +456,7 @@ def test_resolve_load_cfg() -> None:
     assert c.dims == ()
     assert c.resampling == "mode"
     assert c.fill_value == 1
-    assert c.src_nodata_fallback is None
+    assert c.src_nodata_fallback == 1
     assert c.src_nodata_override is None
     assert c.fail_on_error is True
     assert c.fuser_fqn == "d.e.f.fuser"
@@ -465,6 +465,23 @@ def test_resolve_load_cfg() -> None:
     assert isinstance(c, AuxLoadParams)
     assert c.dtype == "int16"
     assert c.fill_value == -1
+
+    # User nodata= overrides fill_value without changing src_nodata_fallback
+    cfg_ovr = resolve_load_cfg(
+        {
+            "band": RasterBandMetadata("uint8", 255),
+            "bb": RasterBandMetadata(),
+        },
+        nodata=99,
+    )
+    c_band = cfg_ovr["band"]
+    c_bb = cfg_ovr["bb"]
+    assert isinstance(c_band, RasterLoadParams)
+    assert isinstance(c_bb, RasterLoadParams)
+    assert c_band.fill_value == 99
+    assert c_band.src_nodata_fallback == 255
+    assert c_bb.fill_value == 99
+    assert c_bb.src_nodata_fallback is None
 
 
 def test_rio_driver_init() -> None:
@@ -533,6 +550,7 @@ def test_src_nodata_fallback_fuse_adjacent_scenes() -> None:
     cfg = load_cfg["qa_pixel"]
     assert isinstance(cfg, RasterLoadParams)
     assert cfg.fill_value == FILL
+    assert cfg.src_nodata_fallback == FILL
 
     mosaic = np.full(dst_gbox.shape, FILL, dtype="uint16")
     fuser = fuser_for_nodata(FILL)
