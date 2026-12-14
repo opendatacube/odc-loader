@@ -4,6 +4,7 @@ Reader Driver from in-memory xarray/zarr spec docs.
 
 from __future__ import annotations
 
+import inspect
 import json
 import math
 from collections.abc import Iterator, Mapping, Sequence
@@ -46,6 +47,24 @@ SomeDoc: TypeAlias = Mapping[str, Any]
 ZarrSpec: TypeAlias = Mapping[str, Any]
 ZarrSpecDict: TypeAlias = dict[str, Any]
 # pylint: disable=too-few-public-methods
+
+_OPEN_ZARR_HAS_CHUNK_STORE = "chunk_store" in inspect.signature(xr.open_zarr).parameters
+
+
+def _open_zarr(
+    store: Any,
+    *,
+    chunk_store: Any = None,
+    **kwargs: Any,
+) -> xr.Dataset:
+    """Open a zarr store while handling xarray versions without ``chunk_store``."""
+    if _OPEN_ZARR_HAS_CHUNK_STORE:
+        kwargs["chunk_store"] = chunk_store
+    elif chunk_store:
+        raise NotImplementedError(
+            "chunk_store is not supported by this version of xarray"
+        )
+    return xr.open_zarr(store, **kwargs)
 
 
 class XrMDPlugin:
@@ -170,7 +189,7 @@ def from_raster_source(
         chunk_store = chunk_store.get_mapper(src.uri)
 
     # create unloadable xarray.Dataset
-    ds = xr.open_zarr(
+    ds = _open_zarr(
         spec, consolidated=False, decode_coords="all", chunks={}, chunk_store={}
     )
     assert subdataset is not None
@@ -303,7 +322,8 @@ class XrMemReaderDask:
         xx = from_raster_source(src, ctx, name=f"{base}-zarr-{_tk}")
 
         assert xx.odc.geobox is not None
-        assert not any(map(math.isnan, xx.odc.geobox.transform[:6]))
+        if isinstance(xx.odc.geobox, GeoBox):
+            assert not any(map(math.isnan, xx.odc.geobox.transform[:6]))
         assert ctx.gbt is not None
         gbt = ctx.gbt
         assert isinstance(gbt.base, GeoBox)
@@ -632,7 +652,7 @@ def _from_zarr_spec(
     # When chunk store is supplied xarray will try to load index coords (i.e.
     # name == dim, coords)
 
-    xx = xr.open_zarr(
+    xx = _open_zarr(
         spec_doc,
         chunk_store=chunk_store,
         drop_variables=drop_variables,
